@@ -22,7 +22,7 @@ COMMON = [
 ]
 MEDIA = ["media/sleep.png"] + [
     f"media/{key}-{width}.webp"
-    for key in ("work", "idle", "input", "stale", "ask", "done", "error")
+    for key in ("work", "idle", "input", "drink", "ask", "done", "error")
     for width in (288, 576)
 ]
 PACKAGES = {

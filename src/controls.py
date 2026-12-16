@@ -14,8 +14,8 @@ class Gestures:
         "sleep": (24, 38),
     }
     choices = {
-        "work": ("stale", "idle", "input"),
-        "idle": ("ask", "input", "stale"),
+        "work": ("drink", "idle", "input"),
+        "idle": ("ask", "input", "drink"),
         "sleep": ("idle", "input", "ask"),
     }
 
@@ -27,7 +27,7 @@ class Gestures:
     def choose(self, kind, pace, shown, elapsed, cycle, paused=False):
         if kind not in self.choices or pace == "off":
             self.context = self.extra = None
-            return {"unknown": "idle", "stop": "error"}.get(kind, kind)
+            return {"unknown": "idle", "stop": "error", "stale": "idle"}.get(kind, kind)
         if self.context != (kind, pace):
             self.context = (kind, pace)
             self.remaining.clear()

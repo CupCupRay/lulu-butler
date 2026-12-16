@@ -4,7 +4,7 @@ sys.path.insert(0, "src")
 from view import Clip
 import numpy as np
 
-for k in ["input", "work", "idle", "ask", "done", "stale", "error"]:
+for k in ["input", "work", "idle", "ask", "done", "error"]:
     c = Clip(k, 240)
     n = len(c.frames)
     start = c.loop_start
@@ -46,3 +46,10 @@ for k in ["input", "work", "idle", "ask", "done", "stale", "error"]:
         assert 0 < seam <= d.max() and np.all(d > 0)
     else:
         assert d[start] < d.max() and d[-1] < d.max()
+
+# The door opens once. The cup is lowered once, then the pose holds.
+drink = Clip("drink", 144)
+assert drink.ms >= 5000
+assert all(drink.frame(i / 60) is f for i, f in enumerate(drink.frames))
+assert drink.frame(drink.ms / 1000) is drink.frame(30) is drink.frames[-1]
+print("drink", len(drink.frames), "one-shot", drink.ms, "ms")

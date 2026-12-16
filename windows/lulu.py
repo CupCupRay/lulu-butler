@@ -465,7 +465,7 @@ class App:
 
     def options(self):
         widths = [72, 96, 120, 168, 240]
-        actions = ["work", "ask", "input", "done", "error", "stale", "sleep"]
+        actions = ["work", "ask", "input", "done", "error", "drink", "sleep"]
         labels = [
             "收起会话" if self.open else "查看会话",
             "恢复动画" if self.paused else "暂停动画",

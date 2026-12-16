@@ -723,7 +723,7 @@ class Dashboard:
             ("审批挥手", "ask"),
             ("等你回答", "input"),
             ("庆祝", "done"),
-            ("托腮思考", "stale"),
+            ("探头喝水", "drink"),
             ("拍桌泄气", "error"),
             ("午睡", "sleep"),
         ]
@@ -1068,7 +1068,7 @@ def main():
                 "ask",
                 "done",
                 "error",
-                "stale",
+                "drink",
                 "input",
                 "sleep",
             ):

@@ -40,6 +40,8 @@ LABEL = {
     "sleep": "休息中",
 }
 RANK = list(LABEL)
+# Preview only. Taking a sip never changes task state.
+LABEL["drink"] = "探头喝水"
 PACES = {"lively": "活泼", "calm": "悠闲", "off": "仅跟随任务"}
 OUTCOMES = {
     "completed": "done",

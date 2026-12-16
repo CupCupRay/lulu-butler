@@ -18,6 +18,7 @@ MUTE = "#816e60"
 TINT = "#eee5da"
 PALETTE = {
     "sleep": ("#635b85", "#ece9fe"),
+    "drink": ("#226589", "#e0f3fc"),
     "input": ("#6c4994", "#eee4fa"),
     "work": ("#13705b", "#daf3e8"),
     "ask": ("#a34812", "#ffe3bf"),
@@ -173,9 +174,10 @@ class Clip:
                     cr.get_source().set_filter(cairo.FILTER_GOOD)
                     cr.paint()
                     self.frames.append(dst)
-        # A jump and a desk slap play once. Only the settled pose can loop.
+        # Never play the sip backwards. Hold the final frame until the next pose.
         last = len(self.frames) - 1
-        self.loop_start = max(0, last - {"done": 30, "error": 33}.get(key, last))
+        tail = {"done": 30, "error": 33, "drink": 0}.get(key, last)
+        self.loop_start = max(0, last - tail)
         # The typing shot includes its own last-to-first transition.
         self.forward = key == "work"
         self.period = (
@@ -229,7 +231,7 @@ def figure(cr, w, frame, key, dy=0):
         cr.translate(0.51 * w, 0.616 * w)
         cr.rotate(0.207)
         paint(cr, frame, -0.5 * w, -0.54 * w, w)
-    elif key in ("input", "stale"):
+    elif key == "input":
         paint(cr, frame, 0, -0.050 * w, w)
     else:
         paint(cr, frame, 0, (-0.055 if key == "work" else -0.025) * w, w)
