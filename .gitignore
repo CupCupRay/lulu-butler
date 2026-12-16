@@ -8,3 +8,17 @@ dist/
 *.jsonl
 settings.json
 .env
+
+# Local Codex, desktop settings and private credentials
+.codex/
+auth.json
+config.toml
+credentials.json
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.db
+*.db-*
+*.log

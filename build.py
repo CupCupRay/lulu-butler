@@ -99,8 +99,15 @@ def windows(dest, cache):
             add(z, rt + name, (SRC / name).read_bytes())
         for name in ("lulu.py", "notes.py", "NotoSansSC.otf"):
             add(z, rt + name, (WIN / name).read_bytes())
-        for notice in sorted((WIN / "notices").glob("*.txt")):
-            add(z, rt + notice.name, notice.read_bytes())
+        # Only ship known notices, even if local notes are present in this directory.
+        for name in (
+            "Cairo-LICENSE.txt",
+            "Noto-LICENSE.txt",
+            "pycairo-COPYING-LGPL-2.1.txt",
+            "pycairo-COPYING-MPL-1.1.txt",
+            "pycairo-COPYING.txt",
+        ):
+            add(z, rt + name, (WIN / "notices" / name).read_bytes())
 
 
 if __name__ == "__main__":
