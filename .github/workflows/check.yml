@@ -1,0 +1,51 @@
+name: Desktop checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install system packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-gi python3-gi-cairo python3-cairo python3-pil python3-websocket python3-numpy gir1.2-gtk-3.0 fonts-noto-cjk xvfb xauth
+      - name: Build and test the GTK application
+        run: |
+          export CODEX_HOME="$RUNNER_TEMP/fixture"
+          /usr/bin/python3 build.py linux
+          /usr/bin/python3 tests/fixture.py "$CODEX_HOME"
+          /usr/bin/python3 tests/check_status.py dist/Lulu-Linux.pyz
+          /usr/bin/python3 tests/check_loop.py
+          xvfb-run -a /usr/bin/python3 dist/Lulu-Linux.pyz --check
+          xvfb-run -a /usr/bin/python3 dist/Lulu-Linux.pyz --smoke
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test the native Windows application
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:CODEX_HOME = Join-Path $env:RUNNER_TEMP "fixture"
+          python build.py windows
+          python tests/fixture.py $env:CODEX_HOME
+          Expand-Archive dist/Lulu-Windows-x64.zip -DestinationPath dist
+          $runtime = "dist/Lulu-Windows/runtime"
+          & "$runtime/python.exe" -B "$runtime/lulu.py" --smoke --fixture
+          $p = Start-Process dist/Lulu-Windows/Lulu.exe -ArgumentList "--smoke" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Lulu.exe failed" }

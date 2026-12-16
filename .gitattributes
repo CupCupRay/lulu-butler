@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.webp binary
+*.png binary
+*.otf binary
+windows/notices/*.txt -whitespace
