@@ -155,7 +155,9 @@ class Clip:
                 im.seek(i)
                 im.load()
                 # Resample once, at physical desktop resolution; avoid duplicate full-size frames.
-                buf = bytearray(im.convert("RGBa").tobytes("raw", "BGRa"))
+                # Pillow 10 needs an explicit alpha channel before premultiplication.
+                rgba = im if im.mode == "RGBA" else im.convert("RGBA")
+                buf = bytearray(rgba.convert("RGBa").tobytes("raw", "BGRa"))
                 src = cairo.ImageSurface.create_for_data(
                     buf, cairo.FORMAT_ARGB32, im.width, im.height
                 )
