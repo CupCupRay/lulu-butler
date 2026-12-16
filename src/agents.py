@@ -117,6 +117,29 @@ def ztext(c, sid, mid, assistant=False):
     )
 
 
+def zpending(c, sid, after):
+    # ZCode 4 can leave both task_status and last_outcome on the previous
+    # result until it writes turn_usage at the end of the new turn.
+    return c.execute(
+        """with latest as (
+            select id, data from message
+            where session_id=? and time_created>=?
+              and json_extract(data,'$.role')='assistant'
+            order by time_created desc, id desc limit 1
+        )
+        select json_extract(a.data,'$.anchor.turnId'), u.id, u.time_created, a.id
+        from latest a join message u on u.session_id=?
+            and u.id=json_extract(a.data,'$.parentID')
+        where u.time_created>=? and json_extract(u.data,'$.role')='user'
+            and coalesce(json_extract(u.data,'$.synthetic'),0)=0
+            and coalesce(json_extract(a.data,'$.synthetic'),0)=0
+            and json_extract(a.data,'$.error') is null
+            and json_extract(a.data,'$.time.completed') is null
+            and json_extract(a.data,'$.finish') is null""",
+        (sid, after, sid, after),
+    ).fetchone()
+
+
 def zcode(root, since, now, daily, include_text):
     index = root / "v2/tasks-index.sqlite"
     cli = root / "cli/db/db.sqlite"
@@ -194,6 +217,14 @@ def zcode(root, since, now, daily, include_text):
                     changed = max(changed, desk[4])
                 live = sid in loaded
                 records = turns.get(sid, [])
+                assistant_id = None
+                if live and "message" in tables and (not records or records[0][3]):
+                    after = round(records[0][3] * 1000) if records else 0
+                    pending = zpending(c, sid, max(after, int((now - 86400) * 1000)))
+                    if pending and (not records or pending[0] != records[0][0]):
+                        tid, mid, start_ms, assistant_id = pending
+                        active = (tid or mid, "work", start_ms / 1000, 0, mid)
+                        records = [active] + (records if daily else [])
                 # A desktop turn may reach the index before CLI accounting is updated.
                 if (
                     records
@@ -228,6 +259,12 @@ def zcode(root, since, now, daily, include_text):
                                 ).fetchone()[0]
                                 seen = max(seen, (stamp or 0) / 1000)
                             if "part" in tables:
+                                if assistant_id:
+                                    stamp = c.execute(
+                                        "select max(time_updated) from part where session_id=? and message_id=?",
+                                        (sid, assistant_id),
+                                    ).fetchone()[0]
+                                    seen = max(seen, (stamp or 0) / 1000)
                                 tool = c.execute(
                                     """select json_extract(data,'$.tool'),json_extract(data,'$.state.status'),time_updated
                                     from part where session_id=? and time_created>=? and json_extract(data,'$.type')='tool'

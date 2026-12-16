@@ -217,6 +217,61 @@ def run(base):
             assert ok and "计划完成" in text and "表格完成" in text
         finally:
             solo.close()
+
+        # ZCode 4 leaves the previous outcome in both databases during a new
+        # request. Only the new messages and live process identify this turn.
+        idx.execute("update tasks set task_status='interrupted'")
+        idx.commit()
+        zdb.execute("update turn_usage set status='cancelled'")
+        zdb.execute("update session set last_outcome='interrupted'")
+        fresh = now + 1000
+        reply = dict(role="assistant", parentID="q2", anchor={"turnId": "t2"})
+        for mid, offset, data in [
+            ("q2", 0, {"role": "user"}),
+            ("discarded", 1, dict(reply, finish="stream_recovery_discarded")),
+            ("retry", 2, reply),
+        ]:
+            zdb.execute(
+                "insert into message values(?,?,?,?,?)",
+                (mid, zid, fresh + offset, fresh + offset, json.dumps(data)),
+            )
+        zdb.commit()
+
+        def current_zcode():
+            return [t for t in m.scan().current if t.provider == "ZCode"]
+
+        (task,) = current_zcode()
+        assert (task.state, task.tid, task.start) == ("work", "t2", fresh / 1000)
+        daily = list(monitor.agents.zcode(z, 0, now / 1000, True, False))
+        assert [(t.tid, t.state) for t in daily] == [("t2", "work"), ("t", "stop")]
+        zdb.execute("update session_runtime_presence set process_id=0")
+        zdb.commit()
+        assert not current_zcode()
+        zdb.execute("update session_runtime_presence set process_id=?", (os.getpid(),))
+        zdb.execute(
+            "insert into tool_usage values(?,'t2','running','pending','Read',?,null)",
+            (zid, fresh + 3),
+        )
+        zdb.commit()
+        assert current_zcode()[0].state == "ask"
+        zdb.execute(
+            "insert into turn_usage values(?,'t2','cancelled',?,?,'q2')",
+            (zid, fresh, fresh + 4),
+        )
+        zdb.commit()
+        assert current_zcode()[0].state == "stop"
+        zdb.execute(
+            "update message set data=? where id='retry'",
+            (json.dumps(dict(reply, finish="stop")),),
+        )
+        zdb.execute("update turn_usage set status='completed' where turn_id='t2'")
+        zdb.commit()
+        assert current_zcode()[0].state == "idle"
+        zdb.execute("delete from turn_usage where turn_id='t2'")
+        zdb.execute("update message set data=? where id='discarded'", (json.dumps(reply),))
+        zdb.commit()
+        # A finished reply must not revive the preceding unfinished attempt.
+        assert current_zcode()[0].state == "stop"
     finally:
         m.close()
         zdb.close()
