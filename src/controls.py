@@ -1,6 +1,55 @@
+import random
 import re
 from agents import UUID
 from monitor import LABEL
+
+
+class Gestures:
+    """Choose a pose without changing status, badges, or notifications."""
+
+    # Wait whole typing/idle loops. A sleeping pet uses seconds (one still).
+    intervals = {
+        "work": (7, 11),
+        "idle": (1, 2),
+        "sleep": (24, 38),
+    }
+    choices = {
+        "work": ("stale", "idle", "input"),
+        "idle": ("ask", "input", "stale"),
+        "sleep": ("idle", "input", "ask"),
+    }
+
+    def __init__(self):
+        self.context = None
+        self.extra = None
+        self.remaining = []
+
+    def choose(self, kind, pace, shown, elapsed, cycle, paused=False):
+        if kind not in self.choices or pace == "off":
+            self.context = self.extra = None
+            return {"unknown": "idle", "stop": "error"}.get(kind, kind)
+        if self.context != (kind, pace):
+            self.context = (kind, pace)
+            self.remaining.clear()
+            self.extra = None
+            self.delay = self.wait(kind, pace)
+        if paused:
+            return self.extra or kind
+        if self.extra:
+            # Count only time actually played, excluding asynchronous decoding.
+            if shown != self.extra or elapsed < cycle:
+                return self.extra
+            self.extra = None
+            self.delay = self.wait(kind, pace)
+        elif shown == kind and elapsed >= self.delay * (1 if kind == "sleep" else cycle):
+            if not self.remaining:
+                self.remaining = list(self.choices[kind])
+                random.shuffle(self.remaining)
+            self.extra = self.remaining.pop()
+        return self.extra or kind
+
+    def wait(self, kind, pace):
+        return random.randint(*self.intervals[kind]) * (3 if pace == "calm" else 1)
 
 
 def copy_value(t):

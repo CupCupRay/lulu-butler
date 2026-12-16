@@ -16,7 +16,7 @@ import gi
 from PIL import Image
 
 import terminal
-from monitor import LABEL, Monitor, Snapshot, Watch, preferences, runtime, save
+from monitor import LABEL, PACES, Monitor, Snapshot, Watch, preferences, runtime, save
 from view import Clip, H, W, panel, pet, pet_height, titleof
 
 gi.require_version("Gtk", "3.0")
@@ -28,7 +28,7 @@ from functools import partial
 
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
 from choices import Choice, Choices
-from controls import event_at, caption, copy_value
+from controls import Gestures, event_at, caption, copy_value
 from notebook import Notebook
 
 
@@ -93,6 +93,7 @@ class Dashboard:
         self.history_page = False
         self.error = "连接中"
         self.paused = False
+        self.gestures = Gestures()
         self.mask_tag = None
         self.zoom_anchor = None
         self.pending_move = None
@@ -699,6 +700,10 @@ class Dashboard:
         self.remember()
         self.poll()
 
+    def set_pace(self, pace):
+        self.cfg["pace"] = pace
+        self.remember()
+
     def conversation(self, page):
         self.hide_panel()
         if not self.notebook:
@@ -761,6 +766,15 @@ class Dashboard:
                     for label, k in actions
                 ],
                 "face-smile",
+            ),
+            Choice(
+                "动作频率",
+                [
+                    Choice(name, partial(self.set_pace, key), marked(self.cfg["pace"] == key))
+                    for key, name in PACES.items()
+                ],
+                "preferences-desktop",
+                PACES[self.cfg["pace"]],
             ),
             Choice(
                 "继续动画" if self.paused else "暂停动画",
@@ -943,7 +957,10 @@ class Dashboard:
             label = "预览 · " + LABEL[k]
         elif self.manual:
             self.manual = None
-        state = {"unknown": "idle", "stop": "error"}.get(k, k)
+        state = self.gestures.choose(
+            k, "off" if self.manual else self.cfg["pace"], self.kind,
+            self.elapsed, self.clip.ms / 1000, self.paused,
+        )
         req = (state, self.resolution())
         if req in self.errors:
             self.manual = None

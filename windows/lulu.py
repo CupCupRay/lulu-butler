@@ -6,9 +6,9 @@ from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 import time, sys, traceback
 import cairo
-from monitor import Monitor, Snapshot, Watch, LABEL, save, preferences
+from monitor import Monitor, Snapshot, Watch, LABEL, PACES, save, preferences
 from view import W, H, Clip, pet, pet_height, panel
-from controls import event_at, caption, copy_value
+from controls import Gestures, event_at, caption, copy_value
 
 user = c.WinDLL("user32", use_last_error=True)
 gdi = c.WinDLL("gdi32", use_last_error=True)
@@ -260,6 +260,8 @@ class App:
         self.bindings = {}
         self.did_test = False
         self.old_key = None
+        self.gestures = Gestures()
+        self.clip = self.outgoing = None
         self.avatar = Clip("idle", 96, True).frames[0]
         self.width = max(72, min(320, self.cfg["width"]))
         self.x, self.y = self.cfg["x"], self.cfg["y"]
@@ -403,10 +405,15 @@ class App:
             label, k = ("正在连接" if self.error == "连接中" else "未连接"), "idle"
         elif not focus and self.watch.rest and time.time() - self.watch.rest >= 180:
             label, k = "休息中", "sleep"
-        if self.manual and now < self.manual[1] and k not in ("input", "ask"):
+        if self.manual and (now >= self.manual[1] or k in ("input", "ask")):
+            self.manual = None
+        if self.manual:
             k = self.manual[0]
             label = LABEL[k]
-        key = {"unknown": "idle", "stop": "error"}.get(k, k)
+        key = self.gestures.choose(
+            k, "off" if self.manual or self.error else self.cfg["pace"], self.old_key,
+            self.elapsed, self.clip.ms / 1000 if self.clip else 0, self.paused,
+        )
         res = min(576, max(192, round(self.width * self.scale)))
         req = (key, res)
         if req not in self.clips:
@@ -422,13 +429,20 @@ class App:
                 self.clips.popitem(last=False)
         self.clips.move_to_end(req)
         if self.old_key != key:
-            self.start = now
+            self.outgoing = (
+                (self.clip.frame(self.elapsed), self.old_key) if self.old_key else None
+            )
+            self.start = now = time.monotonic()
             self.old_key = key
+        self.clip = self.clips[req]
         if not self.paused:
             self.elapsed = now - self.start
-        frame = self.clips[req].frame(self.elapsed)
+        frame = self.clip.frame(self.elapsed)
+        mix = min(1, self.elapsed / 0.24) if self.outgoing and not self.paused else 1
+        if mix == 1:
+            self.outgoing = None
         phase = int(now * 8) / 4 if key == "sleep" and not self.paused else 0
-        tag = (self.width, self.scale, frame, k, label, phase)
+        tag = (self.width, self.scale, frame, k, label, phase, mix)
         if tag != self.last:
             paintwin(
                 self.pet,
@@ -443,8 +457,8 @@ class App:
                 label,
                 k,
                 key,
-                None,
-                1,
+                self.outgoing,
+                mix * mix * (3 - 2 * mix),
                 phase,
             )
             self.last = tag
@@ -472,7 +486,10 @@ class App:
         labels += [
             "预览  ·  " + ("开心敲键盘" if k == "work" else LABEL[k]) for k in actions
         ]
-        labels += [None, "今日小结", "和噜噜聊天", None, "退出噜噜"]
+        labels += [
+            None, "今日小结", "和噜噜聊天", "动作频率  ·  " + PACES[self.cfg["pace"]],
+            None, "退出噜噜",
+        ]
         i = menu(self.pet, labels)
         if i == 1:
             self.toggle()
@@ -498,6 +515,14 @@ class App:
             self.paused = False
         elif i in (22, 23):
             self.notes.open(i == 22)
+        elif i == 24:
+            pace = menu(self.pet, [
+                ("✓  " if k == self.cfg["pace"] else "") + name
+                for k, name in PACES.items()
+            ])
+            if pace:
+                self.cfg["pace"] = list(PACES)[pace - 1]
+                self.persist()
         elif i == len(labels):
             user.PostQuitMessage(0)
 

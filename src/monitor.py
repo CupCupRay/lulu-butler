@@ -40,6 +40,7 @@ LABEL = {
     "sleep": "休息中",
 }
 RANK = list(LABEL)
+PACES = {"lively": "活泼", "calm": "悠闲", "off": "仅跟随任务"}
 OUTCOMES = {
     "completed": "done",
     "interrupted": "stop",
@@ -71,6 +72,7 @@ def preferences():
         notify=False,
         desktop=False,
         width=96,
+        pace="lively",
         quiet=10,
         aliases={},
         bindings={},
@@ -95,6 +97,8 @@ def preferences():
         pass
     if defaults["quiet"] not in (0, 5, 10, 30):
         defaults["quiet"] = 10
+    if defaults["pace"] not in PACES:
+        defaults["pace"] = "lively"
     return defaults
 
 
@@ -435,11 +439,10 @@ class Watch:
             for t in tasks:
                 if t.state == k:
                     return t
-        if self.flash and now < self.until and self.flash.state != "done":
+        # Celebrate a finished turn even if another session is still busy.
+        if self.flash and now < self.until:
             return self.flash
         for k in ("work", "stale"):
             for t in tasks:
                 if t.state == k:
                     return t
-        if self.flash and now < self.until:
-            return self.flash
