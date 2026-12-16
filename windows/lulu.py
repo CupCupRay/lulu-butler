@@ -4,12 +4,11 @@ import ctypes as c
 from ctypes import wintypes as w
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
-import time, sys, re, traceback
-from dataclasses import replace
+import time, sys, traceback
 import cairo
 from monitor import Monitor, Snapshot, Watch, LABEL, save, preferences
 from view import W, H, Clip, pet, pet_height, panel
-from controls import event_at, caption
+from controls import event_at, caption, copy_value
 
 user = c.WinDLL("user32", use_last_error=True)
 gdi = c.WinDLL("gdi32", use_last_error=True)
@@ -377,15 +376,7 @@ class App:
             else:
                 self.error = ""
                 self.snap = snap
-                rows = list(snap.current)
-                if not snap.online:
-                    # Local history can confirm a turn ending even if no shared server is present.
-                    ids = {t.sid for t in rows}
-                    rows.extend(
-                        replace(t, state="idle") if t.state == "done" else t
-                        for t in snap.recent
-                        if t.sid not in ids and t.end
-                    )
+                rows = snap.activity()
                 self.watch.update(rows, snap.now)
                 if (
                     not snap.online
@@ -473,7 +464,7 @@ class App:
         labels += [
             None,
             "显示名称" if self.cfg["private"] else "隐藏会话名称",
-            "仅显示 CLI" if self.cfg["desktop"] else "也显示桌面会话",
+            "隐藏 Codex 桌面会话" if self.cfg["desktop"] else "也显示 Codex 桌面会话",
             "无更新提醒  ·  "
             + (str(self.cfg["quiet"]) + " 分钟" if self.cfg["quiet"] else "关闭"),
             None,
@@ -515,7 +506,7 @@ class App:
             choices = windows()
             idx = menu(
                 self.board,
-                ["复制恢复命令", "取消窗口绑定", None]
+                ["复制" + copy_value(t)[0], "取消窗口绑定", None]
                 + ["绑定窗口  ·  " + v for v in choices.values()],
             )
             if idx >= 4:
@@ -542,12 +533,12 @@ class App:
             else:
                 self.note("当前无法切换到目标窗口")
             return
-        if re.fullmatch("[A-Fa-f0-9]{8}-(?:[A-Fa-f0-9]{4}-){3}[A-Fa-f0-9]{12}", t.sid):
-            try:
-                copytext(self.board, "codex resume " + t.sid)
-                self.note("已复制恢复命令 · " + t.tag)
-            except OSError:
-                self.note("剪贴板正在使用，请重试")
+        kind, value = copy_value(t)
+        try:
+            copytext(self.board, value)
+            self.note("已复制" + kind + " · " + t.tag)
+        except OSError:
+            self.note("剪贴板正在使用，请重试")
 
     def event(self, hwnd, msg, wp, lp):
         if getattr(self, "notes", None) and hwnd == self.notes.hwnd:

@@ -1,4 +1,16 @@
+import re
+from agents import UUID
 from monitor import LABEL
+
+
+def copy_value(t):
+    if t.provider == "Claude Code" and re.fullmatch(
+        UUID, t.sid.removeprefix("claude:")
+    ):
+        return "恢复命令", "claude --resume " + t.sid.removeprefix("claude:")
+    if t.provider == "Codex" and re.fullmatch(UUID, t.sid):
+        return "恢复命令", "codex resume " + t.sid
+    return "会话 ID", t.sid.partition(":")[2] or t.sid
 
 
 def event_at(x, y):

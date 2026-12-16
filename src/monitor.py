@@ -1,4 +1,4 @@
-"""Read-only Codex task snapshots. Persist only local user preferences."""
+"""Read-only task snapshots for Codex, ZCode and Claude Code. Persist only local user preferences."""
 
 import json
 import os
@@ -10,6 +10,7 @@ from contextlib import closing
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+import agents
 import live
 
 if os.name != "nt":
@@ -122,6 +123,10 @@ class Task:
     method: str = ""
     detail: str = ""
 
+    @property
+    def provider(self):
+        return self.source if self.source in ("ZCode", "Claude Code") else "Codex"
+
     def duration(self, now):
         return max(0, (self.end or now) - self.start) if self.start else 0
 
@@ -142,6 +147,20 @@ class Snapshot:
     online: bool
     history_ok: bool
     now: float
+    sources: tuple = ()
+    unavailable: tuple = ()
+
+    def activity(self):
+        # Keep a just-finished session long enough to trigger a single transition.
+        ids = {t.sid for t in self.current}
+        return self.current + [
+            replace(t, state="idle") if t.state == "done" else t
+            for t in self.recent
+            if t.sid not in ids
+            and t.end
+            and (t.provider != "Codex" or not self.online)
+            and 0 <= self.now - t.end < 45
+        ]
 
 
 def connect_db(stem):
@@ -308,7 +327,8 @@ class Monitor:
             except (OSError, ValueError):
                 self.available = []
             self.next_scan = now + 6
-        if not online and not self.history_ok:
+        extra, sources, unavailable = agents.collect(now, now - 86400)
+        if not online and not self.history_ok and not sources:
             raise OSError("状态暂不可用")
         if not online:
             # A historical inProgress alone does not prove that a terminal is still alive.
@@ -328,9 +348,38 @@ class Monitor:
         )
         current = [task(r, links, facts, now, quiet) for r in rows]
         recent = [task(r, links, {}, now, 0) for r in self.recent]
+        for row in extra:
+            state = row.state
+            if quiet and state == "work" and now - row.seen >= 60 * quiet:
+                state = "stale"
+            item = Task(
+                row.sid,
+                row.tid,
+                Path(str(row.cwd)).name or "本机",
+                row.source,
+                state,
+                row.start,
+                row.seen,
+                row.end,
+                row.title,
+                row.state,
+            )
+            if row.seen >= now - 86400:
+                recent.append(item)
+            if row.live or state in agents.ACTIVE:
+                current.append(replace(item, state="idle") if state == "done" else item)
         recent.sort(key=lambda t: -t.seen)
         current.sort(key=lambda t: (RANK.index(t.state), -t.start, t.sid))
-        return Snapshot(current, recent, self.available, online, self.history_ok, now)
+        return Snapshot(
+            current,
+            recent,
+            self.available,
+            online,
+            self.history_ok or bool(sources),
+            now,
+            sources,
+            unavailable,
+        )
 
 
 # AgentPet Linux mood priority: requests for attention outrank activity.

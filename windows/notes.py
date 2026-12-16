@@ -173,7 +173,7 @@ class Notes:
             self.display(self.draft)
             self.draft = ""
             self.send(self.output, 0xCF, 0, 0)
-            self.set(self.note, "可编辑摘录。点击生成小结会将上方内容发给 Codex。")
+            self.set(self.note, "可编辑摘录。生成时将上方各工具的摘录发给 Codex。")
             self.set(self.action, "生成小结")
         else:
             self.set(self.action, "发送")

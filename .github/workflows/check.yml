@@ -26,6 +26,7 @@ jobs:
           /usr/bin/python3 build.py linux
           /usr/bin/python3 tests/fixture.py "$CODEX_HOME"
           /usr/bin/python3 tests/check_status.py dist/Lulu-Linux.pyz
+          /usr/bin/python3 tests/check_agents.py dist/Lulu-Linux.pyz
           /usr/bin/python3 tests/check_loop.py
           xvfb-run -a /usr/bin/python3 dist/Lulu-Linux.pyz --check
           xvfb-run -a /usr/bin/python3 dist/Lulu-Linux.pyz --smoke
@@ -46,6 +47,7 @@ jobs:
           python tests/fixture.py $env:CODEX_HOME
           Expand-Archive dist/Lulu-Windows-x64.zip -DestinationPath dist
           $runtime = "dist/Lulu-Windows/runtime"
+          & "$runtime/python.exe" -B tests/check_agents.py "$runtime"
           & "$runtime/python.exe" -B "$runtime/lulu.py" --smoke --fixture
           $p = Start-Process dist/Lulu-Windows/Lulu.exe -ArgumentList "--smoke" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Lulu.exe failed" }

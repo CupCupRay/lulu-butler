@@ -265,7 +265,7 @@ class Notebook(Gtk.Window):
         self.draft = ""
         self.original = None
         self.buffer.set_text("")
-        self.title.set_text("正在读取今天的 Codex 记录…")
+        self.title.set_text("正在读取今天的本机任务记录…")
         self.note.set_text("只读取本机，尚未发送")
         self.reload.set_label("刷新")
         self.write.set_label("生成小结")
@@ -300,7 +300,7 @@ class Notebook(Gtk.Window):
     def notice(self):
         return (
             "已隐藏内容，仅有状态。" if self.scope[1] else "可删改上方摘录。"
-        ) + "点击生成会把上方文字发给 Codex。"
+        ) + "生成时会把各工具的上方摘录发给 Codex。"
 
     def content(self):
         return self.buffer.get_text(*self.buffer.get_bounds(), False).strip()

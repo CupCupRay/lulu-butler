@@ -12,7 +12,14 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
 WIN = ROOT / "windows"
-COMMON = ["controls.py", "monitor.py", "view.py", "live.py", "companion.py"]
+COMMON = [
+    "agents.py",
+    "controls.py",
+    "monitor.py",
+    "view.py",
+    "live.py",
+    "companion.py",
+]
 MEDIA = ["media/sleep.png"] + [
     f"media/{key}-{width}.webp"
     for key in ("work", "idle", "input", "stale", "ask", "done", "error")

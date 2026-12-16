@@ -5,6 +5,8 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, sys.argv[1])
+for key in ("ZCODE_HOME", "CLAUDE_CONFIG_DIR"):
+    os.environ[key] = str(Path(os.environ["CODEX_HOME"]) / key)
 import companion
 from monitor import Monitor, Watch, task
 

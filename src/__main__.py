@@ -28,7 +28,7 @@ from functools import partial
 
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
 from choices import Choice, Choices
-from controls import event_at, caption
+from controls import event_at, caption, copy_value
 from notebook import Notebook
 
 
@@ -79,11 +79,6 @@ def present(widget, w, h, fn, *args):
     else:
         widget.set_from_pixbuf(bitmap(surface))
     return surface, scale
-
-
-def resume(t):
-    if re.fullmatch(terminal.UUID, t.sid):
-        return "codex resume " + t.sid
 
 
 class Dashboard:
@@ -456,11 +451,11 @@ class Dashboard:
         self.draw_panel()
 
     def copy(self, t):
-        cmd = resume(t)
+        kind, cmd = copy_value(t)
         if cmd:
             clip = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
             clip.set_text(cmd, -1)
-            self.message_for("已复制恢复命令 · " + t.tag)
+            self.message_for("已复制" + kind + " · " + t.tag)
 
     def rename(self, t):
         d = Gtk.Dialog(title="会话备注", transient_for=self.board, modal=True)
@@ -530,7 +525,7 @@ class Dashboard:
             items.append(Choice("进程暂停或不在前台"))
         items += [
             Choice("编辑本机备注…", lambda: self.rename(t), "document-edit"),
-            Choice("复制恢复命令", lambda: self.copy(t), "edit-copy"),
+            Choice("复制" + copy_value(t)[0], lambda: self.copy(t), "edit-copy"),
         ]
         if not self.history_page and t.source == "TUI":
             bound = self.cfg["bindings"].get(t.sid)
@@ -782,7 +777,7 @@ class Dashboard:
                 "和噜噜聊聊", partial(self.conversation, "chat"), "chat-message-new"
             ),
             Choice(
-                "同时显示桌面会话",
+                "同时显示 Codex 桌面会话",
                 partial(self.toggle, "desktop"),
                 "view-grid",
                 "开启" if self.cfg["desktop"] else "关闭",
@@ -839,12 +834,15 @@ class Dashboard:
                 self.error = ""
                 self.snap = snap
                 self.last_sync = time.monotonic()
-                events = (
-                    self.watch.update(snap.current, snap.now) if snap.online else []
-                )
+                events = self.watch.update(snap.activity(), snap.now)
                 if self.cfg["notify"] and events:
                     msg = "\n".join(
-                        t.project[:26] + " · " + t.tag + " · " + LABEL[t.state]
+                        t.provider
+                        + " · "
+                        + ("" if self.cfg["private"] else t.project[:26] + " · ")
+                        + t.tag
+                        + " · "
+                        + LABEL[t.state]
                         for t in events[:4]
                     )
                     try:
@@ -932,7 +930,7 @@ class Dashboard:
         label, k = caption(self.snap.current, focus)
         if self.error:
             label, k = ("正在连接" if self.error == "连接中" else "连接中断"), "unknown"
-        elif not self.snap.online and not focus:
+        elif not self.snap.online and not self.snap.sources and not focus:
             label, k = "仅本地记录", "unknown"
         elif not focus and self.watch.rest and time.time() - self.watch.rest >= 180:
             label, k = "休息中", "sleep"
@@ -1027,7 +1025,8 @@ def main():
         finally:
             m.close()
         print(
-            "App Server" if s.online else "仅本地记录",
+            "Codex 实时" if s.online else "本地记录",
+            *s.sources,
             len(s.current),
             "个当前会话，最近 24 小时",
             len(s.recent),
@@ -1035,6 +1034,7 @@ def main():
         )
         for t in s.current:
             print(
+                t.provider,
                 t.tag,
                 t.project,
                 LABEL[t.state],

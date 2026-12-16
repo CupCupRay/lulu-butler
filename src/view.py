@@ -371,6 +371,15 @@ def panel(
     online = snap.online and not error
     dot(cr, 87, 55, 3.4, "#288c69" if online else "#bf7133")
     status = "Codex 实时" if online else "仅本地记录"
+    if snap.sources:
+        status = " · ".join(
+            (
+                ["Codex"]
+                if online or any(t.provider == "Codex" for t in cur + snap.recent)
+                else []
+            )
+            + list(snap.sources)
+        )
     if error:
         status = "正在连接" if error == "连接中" else "连接中断"
     if snap.now:
@@ -396,7 +405,7 @@ def panel(
         text(cr, label, center + 17, 107, 12, TEXT, True, 0.5)
     for i, (label, n) in enumerate(
         (
-            ("当前" if snap.online else "记录中", len(cur)),
+            ("当前" if snap.online or snap.sources else "记录中", len(cur)),
             ("最近 24 小时", len(snap.recent)),
         )
     ):
@@ -419,10 +428,10 @@ def panel(
         reason = "暂无最近记录" if history_page else "还没有已加载的会话"
         if history_page and not snap.history_ok:
             reason = "暂时无法读取历史记录"
-        if not snap.online and not history_page:
+        if not snap.online and not snap.sources and not history_page:
             reason = "实时连接暂不可用"
         if error == "连接中":
-            reason = "正在连接本机 Codex"
+            reason = "正在读取本机会话"
         paint(cr, avatar, 180, 214, 68)
         text(cr, reason, 214, 302, 16, TEXT, True, 0.5)
         text(cr, "噜噜会自动刷新", 214, 334, 13, MUTE, False, 0.5)
@@ -435,7 +444,11 @@ def panel(
         fg, bg = PALETTE[t.state]
         title = titleof(t, settings)
         text(cr, title, 25, y + 16, 14, TEXT, True, width=208)
-        prefix = "终端 " + t.tab.tty if t.tab else t.source + " " + t.tag
+        prefix = t.provider
+        if t.tab:
+            prefix += " · pts/" + t.tab.tty
+        elif t.provider == "Codex" and t.source != "TUI":
+            prefix += " · " + t.source
         if t.tab and not t.tab.foreground:
             prefix += " · 已暂停"
         elif t.method == "启动时间":
@@ -447,6 +460,8 @@ def panel(
             detail = t.detail
         elif t.end and history_page:
             detail = datetime.fromtimestamp(t.end).strftime("%H:%M") + " 结束"
+        if t.tag not in detail:
+            prefix += " " + t.tag
         text(cr, prefix + "  ·  " + detail, 25, y + 38, 11, MUTE, width=206)
         box(cr, 240, y + 14, 66, 27, 10, bg)
         text(cr, LABEL[t.state], 273, y + 27, 12, fg, True, 0.5)
@@ -468,7 +483,11 @@ def panel(
     )
     if os.name == "nt":
         hint = "单击复制或切换  ·  右键绑定窗口"
-    if not online:
+    if snap.unavailable:
+        hint = "、".join(snap.unavailable) + " 暂不可用"
+    elif not online and snap.sources:
+        hint = "本地记录 · 等待状态可能不完整"
+    elif not online:
         hint = "自动重连中，记录可能已过期"
     elif not snap.history_ok:
         hint = "实时可用，历史记录暂不可用"
