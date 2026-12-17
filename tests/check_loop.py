@@ -1,7 +1,9 @@
 import sys
+from io import BytesIO
 
 sys.path.insert(0, "src")
-from view import Clip
+from view import Clip, media
+from PIL import Image
 import numpy as np
 
 for k in ["input", "work", "idle", "ask", "done", "error", "sleep"]:
@@ -55,3 +57,22 @@ assert drink.ms >= 5000
 assert all(drink.frame(i / 60) is f for i, f in enumerate(drink.frames))
 assert drink.frame(drink.ms / 1000) is drink.frame(30) is drink.frames[-1]
 print("drink", len(drink.frames), "one-shot", drink.ms, "ms")
+
+# Check both encoded sizes. Skip the crossfade between the door and tea shots.
+for width in (288, 576):
+    scale = width // 288
+    with Image.open(BytesIO(media(f"drink-{width}"))) as clip:
+        assert clip.n_frames == len(drink.frames)
+        for i in range(clip.n_frames):
+            clip.seek(i)
+            alpha = np.asarray(clip)[:, :, 3]
+            if i < 112:
+                # The solid door panel must never become transparent during interpolation.
+                panel = alpha[52 * scale : 282 * scale, 42 * scale : 68 * scale]
+                assert panel.min() >= 250, (width, i, "door")
+            elif i >= 126:
+                # A cut in the cheek or shoulder creates a sharp horizontal step.
+                rows = alpha[178 * scale : 246 * scale] > 127
+                left = rows.argmax(axis=1)
+                assert left.min() > 0, (width, i, "left margin")
+                assert np.abs(np.diff(left)).max() <= 4, (width, i, "cheek")
