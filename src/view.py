@@ -139,18 +139,18 @@ def icon(cr, x, y, kind, enabled=True):
 
 def media(name):
     exe = Path(sys.argv[0])
-    ext = ".png" if name == "sleep" else ".webp"
+    filename = name + ".webp"
     if exe.suffix == ".pyz" or exe.is_file() and zipfile.is_zipfile(exe):
         with zipfile.ZipFile(exe) as z:
-            return z.read("media/" + name + ext)
-    return (Path(__file__).parent / "media" / (name + ext)).read_bytes()
+            return z.read("media/" + filename)
+    return (Path(__file__).parent / "media" / filename).read_bytes()
 
 
 class Clip:
     def __init__(self, key, width, first_only=False):
         self.frames = []
         self.hit_regions = {}
-        asset = key if key == "sleep" else f"{key}-{288 if width <= 288 else 576}"
+        asset = f"{key}-{288 if width <= 288 else 576}"
         with Image.open(io.BytesIO(media(asset))) as im:
             for i in range(1 if first_only else im.n_frames):
                 im.seek(i)
@@ -222,9 +222,7 @@ def figure(cr, w, frame, key, dy=0):
     cr.clip()
     cr.translate(0, dy)
     if key == "sleep":
-        box(cr, 0.07 * w, 0.305 * w, 0.86 * w, 0.78 * w, 0.32 * w, "#fff4df")
-        roundclip(cr, 0.086 * w, 0.321 * w, 0.828 * w, 0.765 * w, 0.31 * w)
-        paint(cr, frame, 0.082 * w, 0.137 * w, 0.935 * w)
+        paint(cr, frame, 0, 0.334 * w, w)
     elif key == "done":
         paint(cr, frame, 0.042 * w, 0.020 * w, 0.916 * w)
     elif key == "ask":
@@ -291,19 +289,23 @@ def pose(cr, width, frame, kind, key, old=None, mix=1, phase=0):
         for i in range(3):
             cr.save()
             cr.translate(
-                (0.71 + 0.066 * i) * w,
-                (0.34 - 0.062 * i + 0.025 * math.sin(phase + i)) * w,
+                (0.65 + 0.103 * i) * w,
+                (0.29 - 0.087 * i + 0.018 * math.sin(phase + i)) * w,
             )
-            text(
-                cr,
-                "zZz"[i],
-                0,
-                0,
-                12 + 3 * i,
-                "#fff5df",
-                True,
-                0.5,
-            )
+            size = max(4, w * (0.054 + 0.013 * i))
+            cr.scale(size, size)
+            cr.set_line_join(cairo.LINE_JOIN_ROUND)
+            cr.set_line_cap(cairo.LINE_CAP_ROUND)
+            cr.move_to(-0.37, -0.42)
+            cr.line_to(0.37, -0.42)
+            cr.line_to(-0.37, 0.42)
+            cr.line_to(0.37, 0.42)
+            cr.set_line_width(0.41)
+            color(cr, "#635b85", mix)
+            cr.stroke_preserve()
+            cr.set_line_width(0.22)
+            color(cr, "#fff5df", mix)
+            cr.stroke()
             cr.restore()
     if kind in ("input", "stale"):
         dot(cr, 0.81 * w, 0.219 * w, 0.068 * w, "#fffcf2")

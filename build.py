@@ -20,9 +20,9 @@ COMMON = [
     "live.py",
     "companion.py",
 ]
-MEDIA = ["media/sleep.png"] + [
+MEDIA = [
     f"media/{key}-{width}.webp"
-    for key in ("work", "idle", "input", "drink", "ask", "done", "error")
+    for key in ("work", "idle", "input", "drink", "ask", "done", "error", "sleep")
     for width in (288, 576)
 ]
 PACKAGES = {

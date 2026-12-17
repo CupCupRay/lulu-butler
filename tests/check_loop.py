@@ -4,9 +4,11 @@ sys.path.insert(0, "src")
 from view import Clip
 import numpy as np
 
-for k in ["input", "work", "idle", "ask", "done", "error"]:
+for k in ["input", "work", "idle", "ask", "done", "error", "sleep"]:
     c = Clip(k, 240)
     n = len(c.frames)
+    if k == "sleep":
+        assert c.ms >= 3000 and Clip(k, 320).ms == c.ms
     start = c.loop_start
     assert (start > 0) == (k in ("done", "error"))
     assert c.period == (90 if k == "work" else 2 * (n - 1 - start))

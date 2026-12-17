@@ -7,16 +7,14 @@ from monitor import LABEL
 class Gestures:
     """Choose a pose without changing status, badges, or notifications."""
 
-    # Wait whole typing/idle loops. A sleeping pet uses seconds (one still).
+    # Wait whole typing/idle loops. Sleep plays continuously until activity resumes.
     intervals = {
         "work": (7, 11),
         "idle": (1, 2),
-        "sleep": (24, 38),
     }
     choices = {
         "work": ("drink", "idle", "input"),
         "idle": ("ask", "input", "drink"),
-        "sleep": ("idle", "input", "ask"),
     }
 
     def __init__(self):
@@ -41,7 +39,7 @@ class Gestures:
                 return self.extra
             self.extra = None
             self.delay = self.wait(kind, pace)
-        elif shown == kind and elapsed >= self.delay * (1 if kind == "sleep" else cycle):
+        elif shown == kind and elapsed >= self.delay * cycle:
             if not self.remaining:
                 self.remaining = list(self.choices[kind])
                 random.shuffle(self.remaining)

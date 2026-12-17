@@ -441,7 +441,7 @@ class App:
         mix = min(1, self.elapsed / 0.24) if self.outgoing and not self.paused else 1
         if mix == 1:
             self.outgoing = None
-        phase = int(now * 8) / 4 if key == "sleep" and not self.paused else 0
+        phase = self.elapsed * 2 if key == "sleep" else 0
         tag = (self.width, self.scale, frame, k, label, phase, mix)
         if tag != self.last:
             paintwin(

@@ -6,6 +6,8 @@
 
 「探头喝水」由[门边探头](https://weibo.com/5053429838/Rhu1braem)和[办公桌前喝水](https://weibo.com/5053429838/RjkfcEUJh)两段官号动画剪辑而成。
 
+「午睡」取自 2026 年 11 月 24 日的[抱着玩偶侧睡片段](https://weibo.com/5053429838/RsTte2Ayh)。
+
 任务状态优先级参考了 [AgentPet Linux](https://github.com/tranhuuhuy297/agentpet-linux/blob/c4354ac906/crates/agentpet-core/src/mood.rs) 的设计。
 
 Windows 版包含以下第三方组件，相关许可和版权信息保留在 runtime 及各包的 dist-info 目录中。

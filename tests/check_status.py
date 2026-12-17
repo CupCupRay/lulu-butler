@@ -45,7 +45,6 @@ assert watch.focus([working, finished], snap.now + 5) == working
 for base, cycle, earliest, latest, poses in [
     ("work", 1.5, 10.5, 16.5, {"idle", "input", "drink"}),
     ("idle", 5.533, 5.533, 11.066, {"ask", "input", "drink"}),
-    ("sleep", 0.017, 24, 38, {"idle", "input", "ask"}),
 ]:
     gestures = Gestures()
     played = set()
@@ -66,5 +65,11 @@ for base, cycle, earliest, latest, poses in [
     assert gestures.choose("stale", "lively", pose, 1, 5) == "idle"
     for state in ("ask", "input", "done", "error"):
         assert gestures.choose(state, "lively", pose, 1, 5) == state
+for pace in ("lively", "calm", "off"):
+    gestures = Gestures()
+    for elapsed in (0, 40, 120, 3600):
+        assert gestures.choose("sleep", pace, "sleep", elapsed, 3.767) == "sleep"
+    for state in ("work", "ask", "input"):
+        assert gestures.choose(state, pace, "sleep", 40, 3.767) == state
 assert caption([working], working) == ("1 个执行中", "work")
 print("Gesture timing, attention priority and parallel completion passed")
